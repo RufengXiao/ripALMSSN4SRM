@@ -23,10 +23,12 @@ def main():
     args = parser.parse_args()
     protocol = ROOT / "protocols" / "synthetic_scaled_n10_protocol.json"
     backend = ROOT / "backend" / "backend_manifest.json"
+    script_dir = ROOT / "scripts"
     env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1",
                OMP_NUM_THREADS=str(args.threads), MKL_NUM_THREADS=str(args.threads),
                OPENBLAS_NUM_THREADS=str(args.threads), NUMEXPR_NUM_THREADS=str(args.threads))
-    command = [sys.executable, "-B", "-u", str(ROOT / "run_formal_scaled_n10.py"),
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(ROOT), str(script_dir), env.get("PYTHONPATH", ""))))
+    command = [sys.executable, "-B", "-u", str(script_dir / "run_formal_scaled_n10.py"),
                "--out", str(args.out.resolve()), "--protocol", str(protocol),
                "--backend-manifest", str(backend)]
     return subprocess.run(command, cwd=ROOT, env=env).returncode

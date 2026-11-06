@@ -17,7 +17,7 @@ import run_as_scaled_n10_rerun as base
 
 
 ORIGINAL_SOURCES = base.sources
-EXTRA_SOURCES = (Path(__file__).name, "alm_empty_feature_report_guard.py")
+EXTRA_SOURCES = ("scripts/" + Path(__file__).name, "alm_empty_feature_report_guard.py")
 
 
 def sources():

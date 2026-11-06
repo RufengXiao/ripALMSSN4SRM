@@ -22,12 +22,12 @@ import time
 import traceback
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 LOSSES = ("binary_cross_entropy", "smoothed_hinge", "hinge")
 WEIGHTS = (("superquantile", 0.85), ("extremile", 1.5), ("esrm", 0.1))
 RESIDUALS = ("primal_fea1", "primal_fea2", "dual_fea1", "dual_fea2", "dual_fea3")
 SOURCE_FILES = (
-    "run_synthetic_design_pilot.py", "DPALM_solver.py",
+    "scripts/run_synthetic_design_pilot.py", "DPALM_solver.py",
     "src/util/synthetic_data_v2.py", "src/util/data_loader.py",
     "src/util/linear_algebra.cpp", "src/util/PSQMR_solver.py",
     "src/util/PAVA.cpp", "src/optim/objective.py",

@@ -25,7 +25,9 @@ def main():
                RIPALMSSN_DATA_ROOT=str(args.data_root.resolve()),
                OMP_NUM_THREADS=str(args.threads), MKL_NUM_THREADS=str(args.threads),
                OPENBLAS_NUM_THREADS=str(args.threads), NUMEXPR_NUM_THREADS=str(args.threads))
-    command = [sys.executable, "-B", "-u", str(ROOT / "run_target_real_comparison.py"),
+    script_dir = ROOT / "scripts"
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(ROOT), str(script_dir), env.get("PYTHONPATH", ""))))
+    command = [sys.executable, "-B", "-u", str(script_dir / "run_target_real_comparison.py"),
                "--out", str(args.out.resolve()), "--backend-manifest",
                str(ROOT / "backend" / "backend_manifest.json")]
     return subprocess.run(command, cwd=ROOT, env=env).returncode

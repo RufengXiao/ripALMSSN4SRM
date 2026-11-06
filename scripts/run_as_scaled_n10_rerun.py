@@ -19,14 +19,14 @@ import sys
 import time
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 DATASETS = {"Syn1": (200, 25000), "Syn2": (500, 50000)}
 SEEDS = (217, 42, 2024)
 LOSSES = ("binary_cross_entropy", "smoothed_hinge", "hinge")
 RISKS = (("esrm", 1.0), ("extremile", 2.0), ("superquantile", 0.85))
 THREADS = 8
 SOURCE_FILES = (
-    "run_as_scaled_n10_rerun.py", "Test3_AS_Warm.py", "as_path_core.py",
+    "scripts/run_as_scaled_n10_rerun.py", "Test3_AS_Warm.py", "as_path_core.py",
     "AS_DPALM_solver.py",
     "DPALM_solver.py", "scaled_common_classification_design.py",
     "hinge_data_geometry_design.py", "src/optim/objective.py",

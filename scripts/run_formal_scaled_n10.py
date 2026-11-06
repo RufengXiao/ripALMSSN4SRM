@@ -21,7 +21,7 @@ import safeguarded_pava_backend as backend
 import scaled_common_classification_design as design
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 RISKS = (("superquantile", 0.85), ("esrm", 1.0), ("extremile", 2.0))
 SEEDS = (217, 42, 2017, 2021, 2024)
 CASES = tuple(range(1, 10))
@@ -44,8 +44,8 @@ def source_manifest():
     paths.update(str((ROOT / name).resolve()) for name in (
         "DPALM_solver.py", "src/optim/objective.py", "src/util/data_loader.py",
         "src/util/PAVA.cpp", "src/util/linear_algebra.cpp", "src/util/PSQMR_solver.py",
-        "hinge_data_geometry_design.py", "run_bce_policy_trace_pilot.py",
-        "run_findstep_bracket_probe.py", "safeguarded_pava_backend.py"))
+        "hinge_data_geometry_design.py", "scripts/run_bce_policy_trace_pilot.py",
+        "scripts/run_findstep_bracket_probe.py", "safeguarded_pava_backend.py"))
     paths.update(str(Path(p).resolve()) for p in pilot.source_hashes())
     paths.update(str(Path(p).resolve()) for p in corrected.helper_hashes())
     return {p: digest(p) for p in sorted(paths)}

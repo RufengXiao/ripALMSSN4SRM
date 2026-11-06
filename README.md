@@ -25,8 +25,8 @@ Adaptive sieving is implemented in AS_DPALM_solver.py and as_path_core.py.
 Loss, spectral-risk, data-loading, and linear-system utilities are under src/.
 
 The frozen experiment protocol is in protocols/. The checked isolated PAVA
-backend is in backend/. Supporting runner modules remain at the repository
-root because experiment manifests fingerprint their exact source paths.
+backend is in backend/. Auxiliary experiment runners are kept under scripts/;
+the repository root exposes only the three manuscript-facing Test scripts.
 
 ## How to Get the Results
 
@@ -58,6 +58,7 @@ written as nu=.15 in the manuscript.
 - Test2_RealData.py: Real-data ALM/ADMM experiment.
 - Test3_AS_Warm.py: Adaptive Sieving, Cold, and Warm paths.
 - DPALM_solver.py and AS_DPALM_solver.py: solver implementations.
+- scripts/: internal, versioned stage runners and diagnostic helpers.
 - protocols/: frozen experiment protocol.
 - backend/: checked isolated PAVA backend.
 - src/: objectives and numerical utilities.
@@ -67,8 +68,9 @@ written as nu=.15 in the manuscript.
 - fig/: exported paper figures.
 - plot_fig/: figure-generation code.
 
-Supporting runner modules remain at repository root because the frozen
-experiment manifests fingerprint their exact source paths.
+The three Test scripts set the required package and scripts import paths before
+starting their internal runner. Users should normally invoke the Test scripts,
+not the files under scripts/ directly.
 
 ## Citation
 

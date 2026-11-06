@@ -28,15 +28,17 @@ def main():
     parser.add_argument("--threads", type=int, default=8)
     args = parser.parse_args()
     out = args.out.resolve()
+    script_dir = ROOT / "scripts"
     if args.resume:
-        runner = ROOT / "run_as_scaled_n10_report_resume.py"
+        runner = script_dir / "run_as_scaled_n10_report_resume.py"
         extra = ["--resume"]
     else:
-        runner = ROOT / "run_as_scaled_n10_rerun.py"
+        runner = script_dir / "run_as_scaled_n10_rerun.py"
         extra = []
     env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1",
                OMP_NUM_THREADS=str(args.threads), MKL_NUM_THREADS=str(args.threads),
                OPENBLAS_NUM_THREADS=str(args.threads), NUMEXPR_NUM_THREADS=str(args.threads))
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(ROOT), str(script_dir), env.get("PYTHONPATH", ""))))
     command = [sys.executable, "-B", "-u", str(runner), "--out", str(out),
                "--synthetic-reference", str(args.synthetic_reference.resolve()), *extra]
     return subprocess.run(command, cwd=ROOT, env=env).returncode

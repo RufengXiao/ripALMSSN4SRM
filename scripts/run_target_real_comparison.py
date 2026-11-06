@@ -26,7 +26,7 @@ import target_risk_real_protocol as protocol
 from verified_location_solver import admm_measurement
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def hashes():
