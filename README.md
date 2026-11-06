@@ -36,13 +36,10 @@ Run the manuscript stages separately:
     python3 -B -u Test2_RealData.py --out /path/to/new/results/real --data-root /path/to/real-data --threads 8
     python3 -B -u Test3_AS_Warm.py --out /path/to/new/results/as --synthetic-reference /path/to/completed/results/synthetic --threads 8
 
-Or run all three stages serially:
-
-    python3 -B -u run_all_experiments.py --out-root /path/to/new/results/final_rerun --data-root /path/to/real-data --threads 8
-
-Per-task results and logs are written as tasks finish. Existing result
-directories are not overwritten. Outputs are not included in this source
-package; see results/README.md for their layout.
+Run the three scripts separately in the order shown when reproducing the full
+study. Each stage writes per-task results and logs as tasks finish. Existing
+result directories are not overwritten. Outputs are not included in this
+source package; see results/README.md for their layout.
 
 Test3 uses the same scaled_n10 training-data protocol as Test1 and checks a
 training-array hash against the completed Synthetic reference. It preserves
@@ -60,7 +57,6 @@ written as nu=.15 in the manuscript.
 - Test1_SynData.py: Synthetic ALM/ADMM experiment.
 - Test2_RealData.py: Real-data ALM/ADMM experiment.
 - Test3_AS_Warm.py: Adaptive Sieving, Cold, and Warm paths.
-- run_all_experiments.py: serial three-stage launcher.
 - DPALM_solver.py and AS_DPALM_solver.py: solver implementations.
 - protocols/: frozen experiment protocol.
 - backend/: checked isolated PAVA backend.
