@@ -1,89 +1,98 @@
-# A Semismooth Newton Augmented Lagrangian Method for Sparse Spectral Risk Optimization
+# ripALMSSN
 
-This repository contains the implementation and experiment drivers for the
-paper. The codebase is organized as `ripALMSSN`.
+Reproducible code for *A Semismooth Newton Augmented Lagrangian Method for
+Sparse Spectral Risk Optimization*.
 
-## Initial Setup
+This repository contains the reproducible source package only. Experimental
+results, logs, generated plots, real-data files, and temporary build outputs
+are intentionally excluded.
 
-The validated environment is Python 3.8, PyTorch 1.13.1+ROCm 5.2, NumPy
-1.24.2, SciPy 1.10.1, scikit-learn 1.2.2, pandas 2.0.0, and g++ 9.4.
-Install dependencies from requirements-release.txt in a compatible
-environment.
+The three public experiment entrypoints are deliberately kept at the package
+root:
 
-The included PAVA and linear-algebra extensions were built for the recorded
-PyTorch ABI and may not load under a different Python, PyTorch, ROCm, or C++
-ABI. See src/util/ and backend/ before rebuilding extensions.
+```text
+Test1_SynData.py    Synthetic ALM/ADMM comparison (cases 1--9)
+Test2_RealData.py   Real-data ALM/ADMM comparison
+Test3_AS_Warm.py    AS/Cold/Warm solution paths
+```
 
-Real-data inputs are not redistributed. Their expected layout is described
-in data/README.txt. Pass their parent directory as --data-root for Test2.
-Synthetic data are generated and fingerprinted by the experiment drivers.
+The small runtime modules are grouped under `scripts/common/`,
+`scripts/synthetic/`, `scripts/real/`, and `scripts/as_path/`. They are called
+by the three entry points and are not additional commands to run independently.
 
-## Introduction
+## Setup
 
-The main ALM and semismooth Newton implementation is DPALM_solver.py.
-Adaptive sieving is implemented in AS_DPALM_solver.py and as_path_core.py.
-Loss, spectral-risk, data-loading, and linear-system utilities are under src/.
+The released binaries were built and checked with Python 3.8, PyTorch 1.13.1,
+NumPy 1.24.2, SciPy 1.10.1, scikit-learn 1.2.2, pandas 2.0.0,
+threadpoolctl 3.1.0 and g++ 9.4.0. Install a platform-matching PyTorch build,
+then run:
 
-The frozen experiment protocol is in protocols/. The checked isolated PAVA
-backend is in backend/. Auxiliary experiment runners are kept under scripts/;
-the repository root exposes only the three manuscript-facing Test scripts.
+```bash
+python3.8 -m pip install -r requirements.txt
+```
 
-## How to Get the Results
+`src/util/*.so` and `backend/pava_safeguarded_pilot.so` are platform/ABI
+specific. If they cannot be used on the target machine, rebuild the matching
+extension with the setup scripts in `src/util/` and the C++ source in
+`backend/`.
 
-Run the manuscript stages separately:
+Real-data inputs are intentionally not included. Their expected paths and
+shapes are listed in `data/README.txt`.
 
-    python3 -B -u Test1_SynData.py --out /path/to/new/results/synthetic --threads 8
-    python3 -B -u Test2_RealData.py --out /path/to/new/results/real --data-root /path/to/real-data --threads 8
-    python3 -B -u Test3_AS_Warm.py --out /path/to/new/results/as --synthetic-reference /path/to/completed/results/synthetic --threads 8
+## Experiments
 
-Run the three scripts separately in the order shown when reproducing the full
-study. Each stage writes per-task results and logs as tasks finish. Existing
-result directories are not overwritten. Outputs are not included in this
-source package; see results/README.md for their layout.
+Use a new output directory for Test1 and Test2. Test3 can resume a partial
+run with the same arguments:
 
-Test3 uses the same scaled_n10 training-data protocol as Test1 and checks a
-training-array hash against the completed Synthetic reference. It preserves
-the AS, Cold, and Warm strategies and the 40-point regularization path.
-Resume a stopped AS queue with its reporting-only guard:
+```bash
+python3.8 -B -u Test1_SynData.py --out results/synthetic --threads 8
 
-    python3 -B -u Test3_AS_Warm.py --resume --out /path/to/existing/results/as --synthetic-reference /path/to/completed/results/synthetic --threads 8
+python3.8 -B -u Test2_RealData.py --out results/real \
+  --data-root /path/to/data --threads 8
 
-This guard does not alter ALM parameters, screening, initialization, stopping
-rules, or the AS policy. Code q=.85 corresponds to a 15% upper-tail mass,
-written as nu=.15 in the manuscript.
+python3.8 -B -u Test3_AS_Warm.py --out results/as_synthetic \
+  --synthetic-reference results/synthetic --threads 8
 
-## Repository Structure
+python3.8 -B -u Test3_AS_Warm.py --suite real --out results/as_real \
+  --real-reference results/real --threads 8
+```
 
-- Test1_SynData.py: Synthetic ALM/ADMM experiment.
-- Test2_RealData.py: Real-data ALM/ADMM experiment.
-- Test3_AS_Warm.py: Adaptive Sieving, Cold, and Warm paths.
-- DPALM_solver.py and AS_DPALM_solver.py: solver implementations.
-- scripts/: internal, versioned stage runners and diagnostic helpers.
-- protocols/: frozen experiment protocol.
-- backend/: checked isolated PAVA backend.
-- src/: objectives and numerical utilities.
-- tests/: focused regression tests.
-- data/: input-data instructions; data files are external.
-- results/: generated experiment outputs.
-- fig/: exported paper figures.
-- plot_fig/: figure-generation code.
+The frozen synthetic protocol is the `FORMAL_PROTOCOL` dictionary in
+`Test1_SynData.py`: five seeds, nine cases, three losses, and SQ/ESRM/EXT with
+parameters `.85/1/2`. Both real and synthetic
+runs use the same `select_alm_settings` solver policy; real data only changes
+the declared preprocessing and regularization path. Each task writes a
+checkpoint and a result before the next task starts. The 1800-second process
+limit is recorded as a timeout rather than a completed solve.
 
-The three Test scripts set the required package and scripts import paths before
-starting their internal runner. Users should normally invoke the Test scripts,
-not the files under scripts/ directly.
+Each run records elapsed solver time, final objective, KKT residuals,
+iterations, and its stopping status. Train and test classification accuracy
+are calculated at each stored solver iteration and retained in the solver's
+history arrays, but are not written to the formal result files. Solver times
+include this accuracy-calculation cost. Zero-model risk diagnostics are not
+computed.
+
+The modules under `scripts/` contain the experiment loops, AS path adapters,
+shared parameter selection, checkpointing, and result CSV writing.
+Development probes, hash-based source auditing, alternative data generators,
+result plotting, and LaTeX generation are excluded.
+
+Run the package smoke tests without launching an experiment:
+
+```bash
+python3.8 -m unittest discover -s tests -v
+```
 
 ## Citation
 
-If you use this code in your research, please cite:
-
-    @misc{xiao2026semismoothnewtonaugmentedlagrangian,
-      title        = {A Semismooth Newton Augmented Lagrangian Method for Sparse Spectral Risk Optimization},
-      author       = {Rufeng Xiao and Rujun Jiang and Xudong Li and Defeng Sun},
-      year         = {2026},
-      eprint       = {2607.05991},
-      archivePrefix = {arXiv},
-      primaryClass = {math.OC},
-      url          = {https://arxiv.org/abs/2607.05991}
-    }
-
-The same BibTeX entry is provided in CITATION.bib.
+```bibtex
+@misc{xiao2026semismoothnewtonaugmentedlagrangian,
+  title        = {A Semismooth Newton Augmented Lagrangian Method for Sparse Spectral Risk Optimization},
+  author       = {Rufeng Xiao and Rujun Jiang and Xudong Li and Defeng Sun},
+  year         = {2026},
+  eprint       = {2607.05991},
+  archivePrefix = {arXiv},
+  primaryClass = {math.OC},
+  url          = {https://arxiv.org/abs/2607.05991}
+}
+```

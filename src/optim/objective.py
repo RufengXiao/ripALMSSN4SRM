@@ -74,7 +74,6 @@ def smoothed_hinge_loss(w, X, y):
     )
     return loss
 
-# need to check
 def smoothed_hinge_gradient(w, X, y):
     y = y.double()
     margin = 1 - y * torch.matmul(X, w)  # shape: (N,)

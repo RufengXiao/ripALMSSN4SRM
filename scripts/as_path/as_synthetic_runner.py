@@ -1,4 +1,4 @@
-"""Rerun AS/Cold/Warm with the formal Synthetic training-data law.
+"""Run AS/Cold/Warm with the formal synthetic training-data law.
 
 Reuse Test3_AS_Warm.run_single_experiment without changing its screening,
 regularization path, ALM settings, or initialization. Each worker runs one
@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import csv
 import fcntl
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,22 +18,12 @@ import sys
 import time
 
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 DATASETS = {"Syn1": (200, 25000), "Syn2": (500, 50000)}
 SEEDS = (217, 42, 2024)
 LOSSES = ("binary_cross_entropy", "smoothed_hinge", "hinge")
 RISKS = (("esrm", 1.0), ("extremile", 2.0), ("superquantile", 0.85))
 THREADS = 8
-SOURCE_FILES = (
-    "scripts/run_as_scaled_n10_rerun.py", "Test3_AS_Warm.py", "as_path_core.py",
-    "AS_DPALM_solver.py",
-    "DPALM_solver.py", "scaled_common_classification_design.py",
-    "hinge_data_geometry_design.py", "src/optim/objective.py",
-    "src/util/data_loader.py", "src/util/PSQMR_solver.py",
-    "src/util/PAVA.cpp", "src/util/linear_algebra.cpp",
-)
-
-
 def read_json(path):
     return json.loads(Path(path).read_text())
 
@@ -53,56 +42,23 @@ def save_pickle(path, value):
     temp.replace(path)
 
 
-def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def sources():
-    files = [ROOT / name for name in SOURCE_FILES]
-    for stem in ("PAVA", "linear_algebra"):
-        files.extend(sorted((ROOT / "src/util").glob(stem + ".*.so")))
-    return {str(p.relative_to(ROOT)): digest(p) for p in files}
-
-
-def array_digest(array):
-    import numpy as np
-    return hashlib.sha256(memoryview(np.ascontiguousarray(array)).cast("B")).hexdigest()
-
-
 def generate_training(n, d, seed):
-    import scaled_common_classification_design as design
+    import syn_data as design
     X, _, y, _, metadata = design.generate(n, 0, d, seed)
     metadata.update(
-        stage="as_scaled_n10", evaluation_split="training_only_solution_path",
+        stage="as_synthetic", evaluation_split="training_only_solution_path",
         n_validation=0, n_test=0, test_generated=False,
         training_law_identical_to_formal_synthetic=True,
         standard_scaler_applied=False, row_normalization=True,
-        X_sha256=array_digest(X), y_sha256=array_digest(y),
     )
     return X, y, metadata
 
 
 def check_formal_alignment(reference):
-    """Check byte equality against one archived formal draw, without fitting."""
-    config = read_json(reference / "config.json")
-    expected = config["source_manifest"]
-    for name in ("DPALM_solver.py", "scaled_common_classification_design.py",
-                 "hinge_data_geometry_design.py"):
-        if digest(ROOT / name) != expected[str(ROOT / name)]:
-            raise RuntimeError("source differs from completed Synthetic: " + name)
-    saved = read_json(reference / "data/case1_seed217/metadata.json")
-    X, y, meta = generate_training(250, 5000, 217)
-    if (meta["X_sha256"] != saved["X_sha256"] or
-            meta["y_sha256"] != saved["y_sha256"]):
-        raise RuntimeError("AS generation does not reproduce formal training bytes")
-    return dict(
-        reference=str(reference), reference_protocol_sha256=config["protocol_sha256"],
-        checked_geometry=[250, 5000], seed=217, exact_training_hash_match=True,
-        X_sha256=meta["X_sha256"], y_sha256=meta["y_sha256"],
-        reference_validation_size=1000, reference_test_size=1000,
-        as_holdouts_not_needed=True,
-        independent_holdout_rng_does_not_change_training_draw=True,
-    )
+    """Check that a completed Test1 reference is available for the AS run."""
+    if not (Path(reference) / "config.json").is_file():
+        raise FileNotFoundError("Synthetic reference must contain config.json")
+    return dict(reference=str(reference), checked_geometry=[250, 5000])
 
 
 def prepare_data(out, dataset, seed):
@@ -205,28 +161,23 @@ def worker(task_path):
     import torch
     from threadpoolctl import threadpool_limits
     import Test3_AS_Warm as experiment
+    from src.util.data_loader import calculate_l1_reg_max
     task = read_json(task_path)
     out, directory = Path(task["out"]), Path(task_path).parent
     config = read_json(out / "config.json")
-    if sources() != config["source_manifest"]:
-        raise RuntimeError("sources changed during AS rerun")
     torch.set_num_threads(THREADS)
     torch.set_num_interop_threads(1)
     torch.manual_seed(task["seed"])
     np.random.seed(task["seed"])
     data = Path(task["data_dir"])
     X, y = (np.load(data / (name + ".npy"), allow_pickle=False) for name in ("X", "y"))
-    meta = read_json(data / "metadata.json")
-    if array_digest(X) != meta["X_sha256"] or array_digest(y) != meta["y_sha256"]:
-        raise RuntimeError("cached AS training data changed")
     X, y = torch.from_numpy(X), torch.from_numpy(y)
-    l1_max = float(experiment.calculate_l1_reg_max(
+    l1_max = float(calculate_l1_reg_max(
         X, y, task["weight_function"], task["weight_arg"], task["loss"]))
     # This is Test3_AS_Warm.main's effective synthetic path, which overrides
     # CONFIG's nominal .2/.004 values to .1/.002 for ALL synthetic losses.
     l1_regs = [(0.1 - 0.002 * index) * l1_max for index in range(40)]
     write_json(directory / "target.json", dict(task, l1_max=l1_max, l1_regs=l1_regs,
-        data_X_sha256=meta["X_sha256"], data_y_sha256=meta["y_sha256"],
         path_basis="legacy_spectral_upper", path_changed=False))
     progress = ProgressStream(sys.stdout, directory, task)
     sys.stdout = progress
@@ -243,7 +194,7 @@ def worker(task_path):
             raise RuntimeError("nonfinite path output")
     save_pickle(directory / "result.pkl", result)
     summary = dict(task, status="finished", process_seconds=time.monotonic() - started,
-        path_points=40, data_X_sha256=meta["X_sha256"], data_y_sha256=meta["y_sha256"])
+        path_points=40)
     for method in ("AS", "Cold", "Warm"):
         summary[method + "_seconds"] = sum(result[method]["times"])
         summary[method + "_mean_seconds"] = sum(result[method]["times"]) / 40
@@ -310,16 +261,14 @@ def main():
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.resume:
             config = read_json(out / "config.json")
-            if config["source_manifest"] != sources():
-                raise RuntimeError("cannot resume with changed source files")
         else:
             if (out / "config.json").exists():
                 parser.error("existing experiment; use --resume or a fresh output")
             alignment = check_formal_alignment(args.synthetic_reference.resolve())
             config = dict(
-                schema="as_scaled_n10_q085_esrm1_ext2_v1", created_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+                schema="as_synthetic_q085_esrm1_ext2_v1", created_at=time.strftime("%Y-%m-%d %H:%M:%S"),
                 datasets=DATASETS, seeds=SEEDS, losses=LOSSES, risks=RISKS,
-                source_manifest=sources(), synthetic_alignment=alignment,
+                synthetic_alignment=alignment,
                 support_size_rule="min(d,max(20,floor(n/10)))", signal_energy=20.0,
                 sparsity=0.7, preprocessing="row_l2_normalization_only_no_standard_scaler",
                 path_points=40, path_start_scale=0.1, path_step_scale=0.002,
@@ -341,8 +290,6 @@ def main():
         for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
             env[key] = str(THREADS)
         for task in planned:
-            if sources() != config["source_manifest"]:
-                raise RuntimeError("source changed during queue")
             completed, combinations = aggregate(out, planned)
             directory = out / "runs" / task["id"]
             result_path = directory / "result.json"

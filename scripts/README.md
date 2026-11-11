@@ -1,12 +1,14 @@
-# Internal Experiment Runners
+# Runtime support
 
-These versioned modules implement the three public experiment stages and their
-audits. They are intentionally separated from the repository root so the
-public interface remains the three scripts below:
+The root `Test1_SynData.py`, `Test2_RealData.py`, and `Test3_AS_Warm.py`
+files are the only public entrypoints. Modules are grouped by owner:
 
-- `../Test1_SynData.py`
-- `../Test2_RealData.py`
-- `../Test3_AS_Warm.py`
+- `common/`: result writing, numeric thread setup, and ALM parameter selection.
+- `synthetic/`: Test1 synthetic-data runner.
+- `real/`: Test2 runner.
+- `as_path/`: Test3 synthetic/real controllers and path adapters.
 
-Invoke those public scripts. They set the package and `scripts/` import paths,
-preserve the frozen source manifests, and write checkpointed outputs.
+These modules are runtime support, not separate experiments.
+
+The package intentionally does not ship development probes, old data-design
+variants, plotting/LaTeX generators, or experiment results.

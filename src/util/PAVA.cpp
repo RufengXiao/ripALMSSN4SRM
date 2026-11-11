@@ -648,10 +648,6 @@ std::tuple<torch::Tensor, std::vector<int64_t>> run_PAVA(
     int64_t firstnozeroindex,
     bool need_Iset
 ) {
-    // Ensure inputs are double and on CPU (for now)
-    // If they are on GPU, we might need to move them or write CUDA kernels.
-    // Assuming CPU for this implementation as per previous context.
-    
     bool is_hinge = (loss == "hinge");
     bool is_superquantile = (sigma_type == "superquantile");
     

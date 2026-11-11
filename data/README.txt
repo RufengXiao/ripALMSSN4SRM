@@ -1,12 +1,10 @@
-Real-data inputs are intentionally kept outside this source bundle.
+Place the three real-data inputs under the supplied data root:
 
-Pass their parent directory to Test2_RunReal.py with --data-root. The
-expected layout is:
+  uci/dexter_train.data
+  uci/dexter_train.labels
+  Liver_GSE50579.csv
+  Breast_GSE45827.csv
 
-Liver_GSE50579.csv
-Breast_GSE45827.csv
-libsvm/colon-cancer.bz2
-uci/dexter_train.data
-uci/dexter_train.labels
-uci/arcene_train.data
-uci/arcene_train.labels
+The expected training dimensions are Dexter (300, 20000), LiverC
+(76, 36547), and BreastC (151, 54675). Colon and Arcene are not part of the
+released experiment grid.

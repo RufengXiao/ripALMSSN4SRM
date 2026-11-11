@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.so.*
+*.o
+*.ninja
+.pytest_cache/
+results/
+logs/
+outputs/
+*.log
+*.tmp
+*.lock
+src/util/build/
+backend/build/

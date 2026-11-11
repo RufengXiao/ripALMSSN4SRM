@@ -1,88 +1,10 @@
-
-import os
 import time
-import sys
-from datetime import datetime
 import numpy as np
 import torch
-import pickle
-from sklearn.preprocessing import StandardScaler
 
 # Import solvers
 from DPALM_solver import ripALMSSN, select_alm_settings
 from AS_DPALM_solver import AS_NALM_Solver
-
-# Import Data Loader
-from src.util.data_loader import load_real_data_general, calculate_l1_reg_max
-
-# Logger class: Output to both console and file
-class Logger(object):
-    def __init__(self, fileN="experiment.log"):
-        self.terminal = sys.stdout
-        self.log = open(fileN, "w", encoding="utf-8")
-
-    def write(self, message):
-        self.terminal.write(message)
-        self.log.write(message)
-        self.log.flush()  # Flush in real-time
-
-    def flush(self):
-        self.terminal.flush()
-        self.log.flush()
-
-# --- Configuration ---
-CONFIG = {
-    "datasets": [
-        "Liver_GSE50579",
-        "Breast_GSE45827",
-        "Syn1",
-        "Syn2"
-    ],
-    
-    # Parameters
-    "weight_functions": [ "esrm", "extremile", "superquantile"],
-    "losses": ["binary_cross_entropy", "smoothed_hinge","hinge"], #
-    
-    # L1 Regs Logic
-    "l1_steps": 40,
-    "l1_start_scale": 0.2,
-    "l1_step_scale": 0.004,    
-    "output_dir": "plot_data/as_comparison",
-    "repeats": 3  # Number of repetitions for averaging
-}
-
-# --- Helper Functions ---
-def ensure_dir(d):
-    if not os.path.exists(d):
-        os.makedirs(d)
-
-def generate_data(num_row, num_feature, seed, sparsity=0.7):
-    # Same generation logic as notebook
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    num_pos = num_row // 2
-    num_neg = num_row - num_pos
-    A_pos = np.random.normal(1.0, 1.0, (num_pos, num_feature))
-    A_neg = np.random.normal(-1.0, 1.0, (num_neg, num_feature))
-    A = np.vstack([A_pos, A_neg])
-    b = np.array([1.0] * num_pos + [-1.0] * num_neg)
-    mask = np.random.binomial(1, 1 - sparsity, size=A.shape)
-    A = A * mask
-    indices = np.random.permutation(num_row)
-    A = A[indices]
-    b = b[indices]
-    scaler = StandardScaler()
-    A = scaler.fit_transform(A)
-    norms = np.linalg.norm(A, axis=1, keepdims=True)
-    norms[norms == 0] = 1
-    A = A / norms
-    return (torch.from_numpy(A).double(), torch.from_numpy(b).double())
-
-
-def get_weight_arg(func):
-    if func == "extremile": return 1.05
-    if func == "superquantile": return 0.15
-    return 0.1
 
 def run_single_experiment(experiment_data, dataset_name, loss, weight_function, weight_arg):
     repeats = len(experiment_data)
@@ -147,7 +69,8 @@ def run_single_experiment(experiment_data, dataset_name, loss, weight_function, 
         first_run_state = None
         for idx_c, l1_reg in enumerate(l1_regs):
             start_t = time.time()
-            alm = ripALMSSN(X, y, weight_function, weight_arg, loss, l1_reg, X_test=X, y_test=y)
+            alm = ripALMSSN(X, y, weight_function, weight_arg, loss, l1_reg,
+                            X_test=X, y_test=y)
             alm.ripALM(**alm_kwargs(l1_reg), verbose=False)
             elapsed = time.time() - start_t
             print(f"      [Cold] l1={l1_reg:.4e}, Time={elapsed:.4f}s")
@@ -173,8 +96,8 @@ def run_single_experiment(experiment_data, dataset_name, loss, weight_function, 
                 continue
 
             start_t = time.time()
-            alm = ripALMSSN(X, y, weight_function, weight_arg, loss, l1_reg, X_test=X, y_test=y,
-                            u0=u_prev, w0=w_prev, z0=z_prev)
+            alm = ripALMSSN(X, y, weight_function, weight_arg, loss, l1_reg,
+                            u0=u_prev, w0=w_prev, z0=z_prev, X_test=X, y_test=y)
             alm.ripALM(**alm_kwargs(l1_reg), verbose=False, x0=x_prev)
             elapsed = time.time() - start_t
             print(f"      [Warm] l1={l1_reg:.4e}, Time={elapsed:.4f}s")
@@ -233,119 +156,3 @@ def run_single_experiment(experiment_data, dataset_name, loss, weight_function, 
             avg_results[strategy][key] = [x / repeats for x in avg_results[strategy][key]]
             
     return avg_results
-
-def print_experiment_summary(dataset_name, loss, weight_func, seed_info, l1_regs, res):
-    stats_as = res['AS']
-    stats_cold = res['Cold']
-    stats_warm = res['Warm']
-    
-    total_time_as = sum(stats_as['times'])
-    total_time_cold = sum(stats_cold['times'])
-    total_time_warm = sum(stats_warm['times'])
-    
-    print(f"\n=== Summary: {dataset_name} | {loss} | {weight_func} | {seed_info} ===")
-    print(f"{'Idx':<4} {'Lambda':<10} {'AS Obj':<10} {'Full Obj':<10} {'Warm Obj':<10} {'AS Active':<10} {'AS NNZ':<8} {'Full NNZ':<8} {'AS Iter':<8} {'AS Time':<10} {'Cold Time':<10} {'Warm Time':<10}")
-    
-    for i, l1_reg in enumerate(l1_regs):
-        nnz_as = stats_as['nnzs'][i]
-        active_size = stats_as['active_sizes'][i]
-        as_iter = stats_as['iters'][i]
-        as_time = stats_as['times'][i]
-        if 'objs' in stats_as:
-            as_obj = stats_as['objs'][i]
-        else:
-            as_obj = 0.0
-
-        cold_time = stats_cold['times'][i]
-        warm_time = stats_warm['times'][i]
-        nnz_f = stats_cold['nnzs'][i]
-        
-        obj_f = stats_cold.get('objs', [])[i] if i < len(stats_cold.get('objs', [])) else 0.0
-        obj_w = stats_warm.get('objs', [])[i] if i < len(stats_warm.get('objs', [])) else 0.0
-        
-        print(f"{i:<4} {l1_reg:<10.4e} {as_obj:<10.4e} {obj_f:<10.4e} {obj_w:<10.4e} {active_size:<10} {nnz_as:<8} {nnz_f:<8} {as_iter:<8} {as_time:<10.4f} {cold_time:<10.4f} {warm_time:<10.4f}")
-
-    print("-" * 140)
-    print(f"Total Time AS:         {total_time_as:.4f}s")
-    print(f"Total Time Full(Cold): {total_time_cold:.4f}s")
-    print(f"Total Time Full(Warm): {total_time_warm:.4f}s")
-    print("=" * 120 + "\n")
-
-def main():
-    ensure_dir(CONFIG["output_dir"])
-    
-    # Initialize Logger
-    log_file = os.path.join(CONFIG["output_dir"], f"experiment_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt")
-    sys.stdout = Logger(log_file)
-    print(f"Logging to {log_file}")
-    print(f"Configuration: {CONFIG}")
-                    
-    # Data
-    for dataset_name in CONFIG["datasets"]:
-        print(f"\nProcessing Data: {dataset_name}...")
-        
-        raw_datasets = []
-        repeats = CONFIG["repeats"]
-        
-        if dataset_name.startswith("Syn"):
-            if dataset_name == "Syn1":
-                 num_row, num_feature = 200, 25000
-            elif dataset_name == "Syn2":
-                 num_row, num_feature = 500, 50000
-            else:
-                raise ValueError(f"Unknown synthetic dataset: {dataset_name}")
-             
-            base_seed = [217, 42, 2024]
-            for r in range(repeats):
-                X, y = generate_data(num_row, num_feature, base_seed[r])
-                raw_datasets.append((X, y))
-        else:
-            X, y = load_real_data_general(dataset_name)
-            if X is None:
-                print(f"Skipping {dataset_name}, load failed.")
-                continue
-            # Real data: run only once
-            for r in range(1):
-                raw_datasets.append((X, y))
-        
-        for loss in CONFIG["losses"]:
-            for weight_func in CONFIG["weight_functions"]:
-                weight_arg = get_weight_arg(weight_func)
-                print(f"  > Setting: {loss}, {weight_func}")
-                
-                # Adjust scales dynamically for hinge loss
-                if loss != "hinge": 
-                    if dataset_name.startswith("Syn"):
-                        start_scale = 0.1
-                        step_scale = 0.002
-                    else:
-                        start_scale = CONFIG["l1_start_scale"]
-                        step_scale = CONFIG["l1_step_scale"]
-                else:
-                    start_scale = 0.1
-                    step_scale = 0.002
-
-                experiment_data = []
-                for X, y in raw_datasets:
-                    l1_max = calculate_l1_reg_max(X, y, weight_func, weight_arg, loss)
-                    l1_regs = [(start_scale - step_scale * i) * l1_max for i in range(CONFIG["l1_steps"])]
-                    experiment_data.append((X, y, l1_regs, l1_max))
-                
-                res = run_single_experiment(experiment_data, dataset_name, loss, weight_func, weight_arg)
-                
-                # Print Summary for this dataset (using first run's regs as ref)
-                print_experiment_summary(dataset_name, loss, weight_func, "Real/Syn Data", experiment_data[0][2], res)
-                
-                # Wrap in list to match structure (single "seed")
-                agg_results = {
-                    'AS': [res['AS']],
-                    'Cold': [res['Cold']],
-                    'Warm': [res['Warm']]
-                }
-                
-                save_path = os.path.join(CONFIG["output_dir"], f"res_{dataset_name}_{loss}_{weight_func}.pkl")
-                with open(save_path, 'wb') as f:
-                    pickle.dump(agg_results, f)
-
-if __name__ == "__main__":
-    main()

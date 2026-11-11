@@ -1,11 +1,4 @@
-"""Pure reconstruction of the ALM overlay ALREADY used by current pilots.
-
-This is not a new parameter candidate. It separates the existing half-rho
-adaptive start and smoothed-hinge schedule from the old orchestration's
-resume behavior and ZeroDivisionError/zero-vector fallback. It never calls
-a solver, selects data/weights, injects stage budgets or changes warm-start vectors.
-Not installed in current frozen scientific workers.
-"""
+"""Apply the shared ALM parameter profile used by the experiment runners."""
 from __future__ import annotations
 
 import math
@@ -15,12 +8,7 @@ LOSSES = ("hinge", "binary_cross_entropy", "smoothed_hinge")
 
 
 def apply_existing_profile(original, loss):
-    """Return a shallow kwargs copy; retain stage stops, trace and x0 identity.
-
-    The caller first uses the unchanged geometry/loss/lambda selector. This
-    function only reconstructs the existing numerical overlay, without the
-    old proxy's logging override, resume logic or exception handling.
-    """
+    """Apply the adaptive beta/rho start and smoothed-hinge schedule."""
     if loss not in LOSSES:
         raise ValueError("unknown loss for the existing numerical profile")
     kwargs = dict(original)

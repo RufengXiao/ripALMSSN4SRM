@@ -3,9 +3,9 @@ import math
 import time
 from dataclasses import dataclass
 from src.optim.objective import rankbasedObjective
-from src.util.calculate_acc import calculate_accuracy
 from src.util.linear_algebra import generate_ICform, generate_hingeSMW_H, matvec_ICform, \
     generate_VIinv, generate_SC1_J, apply_VIinv
+from src.util.calculate_acc import calculate_accuracy
 from src.util.PAVA import run_PAVA
 from src.util.PSQMR_solver import psqmr
 from typing import Optional, Tuple
@@ -123,6 +123,7 @@ class ripALMSSN:
             
         self.line_search_iterations = 0
         
+        self.test_objective = None
         if X_test is not None and y_test is not None:
             self.test_objective = rankbasedObjective(X_test, y_test, weight_function, weight_function_arg, loss, l1_reg=l1_reg, n_class=n_class)
         
@@ -266,7 +267,6 @@ class ripALMSSN:
 
     def J_prox_g(self, x, tol=1e-12):
         one_index = torch.where(torch.abs(x) > self.reg * self.rho)[0]
-        # print("Number of active indices in J_prox_g:", len(one_index), "out of", self.num_feature)
         Jprox_g = torch.zeros(self.num_feature, self.num_feature, dtype=x.dtype, device=x.device)
         Jprox_g[one_index, one_index] = 1
         return Jprox_g
@@ -334,7 +334,9 @@ class ripALMSSN:
                 return u, w_new, z_new, 0.0, 0, x1_snew, x2_snew, Ly, xp_new, sort_index, Iset, k_0, Pz_new
 
             alpha = 1.0
-            alpconst = 0.7
+            # Midpoint bracketing is the fixed line-search rule used by the
+            # released experiments.
+            alpconst = 0.5
             
             LB = 0.0
             UB = 1.0
@@ -400,8 +402,7 @@ class ripALMSSN:
             if printlevel:
                 print('m', end='')
 
-            if Ly is None:
-                Ly = compute_Ly()
+            Ly = compute_Ly()
 
             return u, w_new, z_new, alpha, iter_cnt, x1_snew, x2_snew, Ly, xp_new, sort_index_new, Iset_new, k_0_new, Pz_new
 
@@ -655,7 +656,7 @@ class ripALMSSN:
                 I_set_size = len(Iset)
                 
                 if self.loss == "binary_cross_entropy":
-                    curiter_k_0 = None  # not used in SC1 case
+                    curiter_k_0 = None
                     exp_z = torch.exp(-torch.abs(Pz))
                     secd_res = (exp_z / (1 + exp_z)**2).reshape(-1)
                 elif self.loss == "smoothed_hinge":
@@ -975,8 +976,12 @@ class ripALMSSN:
         train_losses = [self.objective.get_arrogate_loss(w)]
         train_acc_array = [calculate_accuracy(w, self.objective.X, self.objective.y, loss=self.loss)]
         time_array = [0]
-        test_losses = [self.test_objective.get_arrogate_loss(w)]
-        test_acc_array = [calculate_accuracy(w, self.test_objective.X, self.test_objective.y, loss=self.loss)]
+        test_losses = []
+        test_acc_array = []
+        if self.test_objective is not None:
+            test_losses = [self.test_objective.get_arrogate_loss(w)]
+            test_acc_array = [calculate_accuracy(
+                w, self.test_objective.X, self.test_objective.y, loss=self.loss)]
         
         self.rho = rho0
         self.beta = beta0
@@ -1095,8 +1100,8 @@ class ripALMSSN:
                         self.train_acc_array.append(self.train_acc_array[-1])
                         self.time_array.append(current_duration)               
                     if self.test_objective is not None:
-                        self.test_acc_array.append(self.test_acc_array[-1])
                         self.test_losses.append(self.test_losses[-1])
+                        self.test_acc_array.append(self.test_acc_array[-1])
                         
                     if len(self.primal_fea1_history) > 0:
                         self.primal_fea1_history.append(self.primal_fea1_history[-1])
@@ -1382,23 +1387,24 @@ class ripALMSSN:
                 })
 
             if (primal_fea < tol and dual_fea < tol) or (i >= 10 and abs(self.train_losses[-1] - self.train_losses[-2]) / (1 + abs(self.train_losses[-2])) < objtol and primal_fea < 1e1 * tol and dual_fea < 1e1 * tol):
+                current_train_accuracy = calculate_accuracy(
+                    w, self.objective.X, self.objective.y, loss=self.loss)
                 if self.store:
                     current_loss = self.objective.get_arrogate_loss(w)
-                    current_train_acc = calculate_accuracy(w, self.objective.X, self.objective.y, loss=self.loss)
-                    current_duration = time.time() - t_start
                     self.train_losses.append(current_loss)
-                    self.train_acc_array.append(current_train_acc)
-                    self.time_array.append(current_duration)               
+                    self.train_acc_array.append(current_train_accuracy)
                     if self.test_objective is not None:
-                        test_acc = calculate_accuracy(w, self.test_objective.X, self.test_objective.y, loss=self.loss)
-                        self.test_acc_array.append(test_acc)
+                        test_accuracy = calculate_accuracy(
+                            w, self.test_objective.X, self.test_objective.y, loss=self.loss)
+                        self.test_acc_array.append(test_accuracy)
                         test_loss = self.test_objective.get_arrogate_loss(w)
                         self.test_losses.append(test_loss)
+                    self.time_array.append(time.time() - t_start)
                 print(f"Converged after {i} iterations with primal feasibility1: {primal_fea1:.4e}, "
                       f"primal feasibility2: {primal_fea2:.4e}, dual feasibility1: {dual_fea1:.4e}, "
                       f"dual feasibility2: {dual_fea2:.4e}, dual feasibility3: {dual_fea3:.4e}.")
                 print(f"Final loss: {self.objective.get_arrogate_loss(w):.6e}, "
-                      f"train accuracy: {calculate_accuracy(w, self.objective.X, self.objective.y, loss=self.loss):.4f}")
+                      f"train accuracy: {current_train_accuracy:.4f}")
                 break
 
             # ----------------------------------------
@@ -1406,11 +1412,12 @@ class ripALMSSN:
             # ----------------------------------------
             if verbose:
                 current_loss = self.objective.get_arrogate_loss(w)
-                current_train_acc = calculate_accuracy(w, self.objective.X, self.objective.y, loss=self.loss)
+                current_train_accuracy = calculate_accuracy(
+                    w, self.objective.X, self.objective.y, loss=self.loss)
                 current_duration = time.time() - t_start
                 print(f"Iteration = {i:3d} | "
                     f"loss = {current_loss:.6e} | "
-                    f"train acc = {current_train_acc:.4f} | "
+                    f"train acc = {current_train_accuracy:.4f} | "
                     f"beta = {self.beta:.4e} |  rho = {self.rho:.4e} | \n "
                     f"primal fea1 = {primal_fea1:.4e} | "
                     f"primal fea2 = {primal_fea2:.4e} | "
@@ -1427,16 +1434,17 @@ class ripALMSSN:
             if self.store:
                 if not verbose:
                     current_loss = self.objective.get_arrogate_loss(w)
-                    current_train_acc = calculate_accuracy(w, self.objective.X, self.objective.y, loss=self.loss)
-                    current_duration = time.time() - t_start
+                    current_train_accuracy = calculate_accuracy(
+                        w, self.objective.X, self.objective.y, loss=self.loss)
                 self.train_losses.append(current_loss)
-                self.train_acc_array.append(current_train_acc)
-                self.time_array.append(current_duration)               
+                self.train_acc_array.append(current_train_accuracy)
                 if self.test_objective is not None:
-                    test_acc = calculate_accuracy(w, self.test_objective.X, self.test_objective.y, loss=self.loss)
-                    self.test_acc_array.append(test_acc)
+                    test_accuracy = calculate_accuracy(
+                        w, self.test_objective.X, self.test_objective.y, loss=self.loss)
+                    self.test_acc_array.append(test_accuracy)
                     test_loss = self.test_objective.get_arrogate_loss(w)
                     self.test_losses.append(test_loss)
+                self.time_array.append(time.time() - t_start)
                     
         # ----------------------------------------
         # Final results
@@ -1449,7 +1457,7 @@ class ripALMSSN:
                   f"Equation solving total time: {self.equation_total_time:.2f} seconds, {100 * self.equation_total_time / (time.time() - t_start):.2f}% of total time. \n"
                   f"Findstep total time: {self.findstep_total_time:.2f} seconds. \n"
                   f"Inverse computations total time: {self.solve_inv_time:.2f} seconds, {100 * self.solve_inv_time / (time.time() - t_start):.2f}% of total time. \n"
-                  f"w nnz: {(w != 0).sum().item()} / {w.numel()} ({100 * (w != 0).sum().item() / w.numel():.2f}%)")
+                  f"w nnz: {(w != 0).sum().item()} / {w.numel()} ({100 * (w != 0).sum().item() / max(w.numel(), 1):.2f}%)")
         self.u = u
         self.z = z
         self.w = w
@@ -1472,10 +1480,12 @@ class ripALMSSN:
         DTu = self.D.t() @ u
         
         train_losses = [self.objective.get_arrogate_loss(w)]
-        train_acc_array = [calculate_accuracy(w, self.objective.X, self.objective.y, loss=self.loss)]
+        train_acc_array = []
         time_array = [0]
-        test_losses = [self.test_objective.get_arrogate_loss(w)]
-        test_acc_array = [calculate_accuracy(w, self.test_objective.X, self.test_objective.y, loss=self.loss)]
+        test_losses = []
+        test_acc_array = []
+        if self.test_objective is not None:
+            test_losses = [self.test_objective.get_arrogate_loss(w)]
         
         # ----------------------------------------
         # Store initial values
@@ -1546,20 +1556,21 @@ class ripALMSSN:
                 dual_fea = max(dual_fea1, dual_fea2, dual_fea3)
                 if primal_fea < tol and dual_fea < tol or (i >= 500 and abs(train_losses[-1] - train_losses[-2]) / (1 + abs(train_losses[-2])) < objtol and primal_fea < 1e1 * tol and dual_fea < 1e1 * tol):
                     current_loss = self.objective.get_arrogate_loss(w)
-                    current_train_acc = calculate_accuracy(w,self.objective.X,self.objective.y,loss=self.loss)
-                    current_duration = time.time() - t_start
+                    current_train_accuracy = calculate_accuracy(
+                        w, self.objective.X, self.objective.y, loss=self.loss)
                     train_losses.append(current_loss)
-                    train_acc_array.append(current_train_acc)
-                    time_array.append(current_duration)
+                    train_acc_array.append(current_train_accuracy)
                     if self.test_objective is not None:
-                        test_acc = calculate_accuracy(w,self.test_objective.X,self.test_objective.y,loss=self.loss)
-                        test_acc_array.append(test_acc)
+                        test_acc_array.append(calculate_accuracy(
+                            w, self.test_objective.X, self.test_objective.y, loss=self.loss))
                         test_losses.append(self.test_objective.get_arrogate_loss(w))
+                    current_duration = time.time() - t_start
+                    time_array.append(current_duration)
                     print(f"ADMM converged after {i+1} iterations, time {time_array[-1]:.2f} seconds\n"
                         f"primal feasibility1: {primal_fea1:.4e}, primal feasibility2: {primal_fea2:.4e}, \n"
                         f"dual feasibility1: {dual_fea1:.4e}, dual feasibility2: {dual_fea2:.4e}, dual feasibility3: {dual_fea3:.4e}.")
-                    print(f"Final loss: {self.objective.get_arrogate_loss(w):.6e}, "
-                        f"train accuracy: {calculate_accuracy(w,self.objective.X,self.objective.y,loss=self.loss):.4f} \n"
+                    print(f"Final loss: {self.objective.get_arrogate_loss(w):.6e} \n"
+                        f"train accuracy: {current_train_accuracy:.4f} \n"
                         f"w nnz: {(abs(w) > 1e-6).sum().item()} / {w.numel()} ({100 * (abs(w) > 1e-6).sum().item() / w.numel():.2f}%)")
                     break
 
@@ -1568,18 +1579,18 @@ class ripALMSSN:
             # print intermediate results
             if verbose and i % 10 == 0:
                 current_loss = self.objective.get_arrogate_loss(w)
-                current_train_acc = calculate_accuracy(w, self.objective.X, self.objective.y, loss=self.loss)
+                current_train_accuracy = calculate_accuracy(
+                    w, self.objective.X, self.objective.y, loss=self.loss)
                 current_duration = time.time() - t_start
                 print(f"Iteration = {i:3d} | rho = {self.rho:.4e} | "
                       f"loss = {current_loss:.6e} | "
-                    f"train acc = {current_train_acc:.4f} | "
+                    f"train acc = {current_train_accuracy:.4f} | "
                     f"duration = {current_duration:.4f} | ")
 
             # ----------------------------------------
             # update penalty parameter rho
             if i % 44 == 0:
                 self.rho = update_rho_ADMM(primal_fea, dual_fea)
-                # self.rho = min(self.rho * 1.2, 1e6)
             
             if verbose and i % 44 == 0:
                 print(f"Iteration = {i:3d} | rho = {self.rho:.4e} | "
@@ -1594,16 +1605,16 @@ class ripALMSSN:
             if self.store:
                 if not verbose or i % 10 != 0:
                     current_loss = self.objective.get_arrogate_loss(w)
-                    current_train_acc = calculate_accuracy(w,self.objective.X,self.objective.y,loss=self.loss)
-                    current_duration = time.time() - t_start
+                    current_train_accuracy = calculate_accuracy(
+                        w, self.objective.X, self.objective.y, loss=self.loss)
                 train_losses.append(current_loss)
-                train_acc_array.append(current_train_acc)
-                time_array.append(current_duration)
+                train_acc_array.append(current_train_accuracy)
                 if self.test_objective is not None:
-                    test_acc = calculate_accuracy(w,self.test_objective.X,self.test_objective.y,loss=self.loss)
-                    test_acc_array.append(test_acc)
+                    test_acc_array.append(calculate_accuracy(
+                        w, self.test_objective.X, self.test_objective.y, loss=self.loss))
                     test_loss = self.test_objective.get_arrogate_loss(w)
                     test_losses.append(test_loss)
+                time_array.append(time.time() - t_start)
                     
         return u, z, w, train_losses, train_acc_array, time_array, test_losses, test_acc_array, \
             primal_fea1_history, primal_fea2_history, dual_fea1_history, dual_fea2_history, dual_fea3_history
