@@ -1,89 +1,68 @@
 # ripALMSSN
 
-Reproducible code for *A Semismooth Newton Augmented Lagrangian Method for
-Sparse Spectral Risk Optimization*.
+This repository contains the code and experiments for:
 
-This repository contains the reproducible source package only. Experimental
-results, logs, generated plots, real-data files, and temporary build outputs
-are intentionally excluded.
+> A Semismooth Newton Augmented Lagrangian Method for Sparse Spectral Risk Optimization
 
-The three public experiment entrypoints are deliberately kept at the package
-root:
+The implementation is based on PyTorch and supports synthetic and real-data experiments.
 
-```text
-Test1_SynData.py    Synthetic ALM/ADMM comparison (cases 1--9)
-Test2_RealData.py   Real-data ALM/ADMM comparison
-Test3_AS_Warm.py    AS/Cold/Warm solution paths
-```
+## Environment
 
-The small runtime modules are grouped under `scripts/common/`,
-`scripts/synthetic/`, `scripts/real/`, and `scripts/as_path/`. They are called
-by the three entry points and are not additional commands to run independently.
+The code was tested with Python 3.8 and the following packages:
 
-## Setup
+| Package | Version |
+| --- | --- |
+| PyTorch | 1.13.1 |
+| NumPy | 1.24.2 |
+| SciPy | 1.10.1 |
+| scikit-learn | 1.2.2 |
+| pandas | 2.0.0 |
+| threadpoolctl | 3.1.0 |
 
-The released binaries were built and checked with Python 3.8, PyTorch 1.13.1,
-NumPy 1.24.2, SciPy 1.10.1, scikit-learn 1.2.2, pandas 2.0.0,
-threadpoolctl 3.1.0 and g++ 9.4.0. Install a platform-matching PyTorch build,
-then run:
+Install the dependencies with:
 
 ```bash
 python3.8 -m pip install -r requirements.txt
 ```
 
-`src/util/*.so` and `backend/pava_safeguarded_pilot.so` are platform/ABI
-specific. If they cannot be used on the target machine, rebuild the matching
-extension with the setup scripts in `src/util/` and the C++ source in
-`backend/`.
+The included `.so` files are platform and ABI specific. Rebuild them from the sources in `src/util/` and `backend/` when necessary.
 
-Real-data inputs are intentionally not included. Their expected paths and
-shapes are listed in `data/README.txt`.
+## Run Experiments
 
-## Experiments
+The three public entrypoints are:
 
-Use a new output directory for Test1 and Test2. Test3 can resume a partial
-run with the same arguments:
+- `Test1_SynData.py`: synthetic-data ALM/ADMM experiments
+- `Test2_RealData.py`: real-data ALM/ADMM experiments
+- `Test3_AS_Warm.py`: AS/Cold/Warm solution paths
+
+Synthetic experiments:
 
 ```bash
 python3.8 -B -u Test1_SynData.py --out results/synthetic --threads 8
-
-python3.8 -B -u Test2_RealData.py --out results/real \
-  --data-root /path/to/data --threads 8
-
 python3.8 -B -u Test3_AS_Warm.py --out results/as_synthetic \
-  --synthetic-reference results/synthetic --threads 8
-
-python3.8 -B -u Test3_AS_Warm.py --suite real --out results/as_real \
-  --real-reference results/real --threads 8
+  --suite synthetic --synthetic-reference results/synthetic --threads 8
 ```
 
-The frozen synthetic protocol is the `FORMAL_PROTOCOL` dictionary in
-`Test1_SynData.py`: five seeds, nine cases, three losses, and SQ/ESRM/EXT with
-parameters `.85/1/2`. Both real and synthetic
-runs use the same `select_alm_settings` solver policy; real data only changes
-the declared preprocessing and regularization path. Each task writes a
-checkpoint and a result before the next task starts. The 1800-second process
-limit is recorded as a timeout rather than a completed solve.
+Real-data experiments:
 
-Each run records elapsed solver time, final objective, KKT residuals,
-iterations, and its stopping status. Train and test classification accuracy
-are calculated at each stored solver iteration and retained in the solver's
-history arrays, but are not written to the formal result files. Solver times
-include this accuracy-calculation cost. Zero-model risk diagnostics are not
-computed.
+```bash
+python3.8 -B -u Test2_RealData.py --out results/real \
+  --data-root /path/to/data --threads 8
+python3.8 -B -u Test3_AS_Warm.py --out results/as_real \
+  --suite real --real-reference results/real --threads 8
+```
 
-The modules under `scripts/` contain the experiment loops, AS path adapters,
-shared parameter selection, checkpointing, and result CSV writing.
-Development probes, hash-based source auditing, alternative data generators,
-result plotting, and LaTeX generation are excluded.
+Real-data files are not included. See [data/README.txt](data/README.txt) for the required files and dimensions.
 
-Run the package smoke tests without launching an experiment:
+Run the release tests with:
 
 ```bash
 python3.8 -m unittest discover -s tests -v
 ```
 
 ## Citation
+
+If you use this code in your research, please cite:
 
 ```bibtex
 @misc{xiao2026semismoothnewtonaugmentedlagrangian,
