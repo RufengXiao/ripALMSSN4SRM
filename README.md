@@ -8,43 +8,17 @@ The implementation is based on PyTorch and supports synthetic and real-data expe
 
 ## Objective Scaling
 
-For ordered individual losses $L_{[1]}(w) \leq \cdots \leq L_{[n]}(w)$, the spectral risk measure is
+The paper defines the sparsity-promoting spectral risk objective as
 
 $$
-F_{\mathrm{SRM}}(w) = \sum_{i=1}^{n} \sigma_i L_{[i]}(w),
-\qquad 0 \leq \sigma_1 \leq \cdots \leq \sigma_n,
-\qquad \sum_{i=1}^{n}\sigma_i = 1.
+\mathcal{F}(w) = \sum_{i=1}^{n} \sigma_i L_{[i]}(w) + \lambda \lVert w \rVert_1.
 $$
 
-The paper's sparsity-promoting objective is
+In the code implementation, the spectral risk term is multiplied by the sample size \(n\):
 
 $$
-\mathcal{F}(w) = F_{\mathrm{SRM}}(w) + \lambda \lVert w \rVert_1,
-\qquad \lambda > 0.
+\mathcal{F}_{\mathrm{code}}(w) = n\sum_{i=1}^{n} \sigma_i L_{[i]}(w) + \lambda \lVert w \rVert_1.
 $$
-
-In the code, the spectral weights are scaled to $n\sigma_i$. Thus the implemented objective is
-
-$$
-\mathcal{F}_{\mathrm{code}}(w) = n F_{\mathrm{SRM}}(w) + \lambda \lVert w \rVert_1.
-$$
-
-Dividing the whole objective by $n$ gives the equivalent form
-
-$$
-F_{\mathrm{SRM}}(w) + \frac{\lambda}{n}\lVert w \rVert_1.
-$$
-
-For the experiments, the regularization parameter is set by
-
-$$
-\lambda_{\mathrm{scale}} = \frac{a_\ell \lVert X^{\mathsf T}y \rVert_\infty}{n},
-\qquad \lambda = c_\ell\lambda_{\mathrm{scale}},
-$$
-
-where $a_\ell=1/2$ for binary cross-entropy and $a_\ell=1$ for hinge and smoothed hinge losses; $c_\ell=0.03$ for binary cross-entropy and smoothed hinge, and $c_\ell=0.10$ for hinge.
-
-This is a scaling of the spectral risk objective, not a replacement by an ordinary sample-averaged empirical risk.
 
 ## Environment
 
