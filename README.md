@@ -8,16 +8,25 @@ The implementation is based on PyTorch and supports synthetic and real-data expe
 
 ## Objective Scaling
 
-The paper defines the sparsity-promoting spectral risk objective as
+The paper uses $\lambda > 0$ as the L1 regularization parameter:
 
 $$
-\mathcal{F}(w) = \sum_{i=1}^{n} \sigma_i L_{[i]}(w) + \lambda \lVert w \rVert_1.
+\mathcal{F}(w) = F_{\mathrm{SRM}}(w) + \lambda \lVert w \rVert_1.
 $$
+
+In the experiments,
+
+$$
+\lambda_{\mathrm{scale}} = \frac{a_\ell \lVert X^{\mathsf T}y \rVert_\infty}{n},
+\qquad \lambda = c_\ell\lambda_{\mathrm{scale}},
+$$
+
+where $a_\ell=1/2$ for binary cross-entropy (logistic) and $a_\ell=1$ for hinge and smoothed hinge; $c_\ell=0.03$ for binary cross-entropy and smoothed hinge, and $c_\ell=0.10$ for hinge.
 
 In the code implementation, the spectral risk term is multiplied by the sample size $n$:
 
 $$
-\mathcal{F}_{\mathrm{code}}(w) = n\sum_{i=1}^{n} \sigma_i L_{[i]}(w) + \lambda \lVert w \rVert_1.
+\mathcal{F}_{\mathrm{code}}(w) = nF_{\mathrm{SRM}}(w) + \lambda \lVert w \rVert_1.
 $$
 
 ## Environment
