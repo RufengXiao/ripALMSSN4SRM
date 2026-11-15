@@ -8,25 +8,26 @@ The implementation is based on PyTorch and supports synthetic and real-data expe
 
 ## Objective Scaling
 
-The paper uses $\lambda > 0$ as the L1 regularization parameter:
+The paper's objective is
 
 $$
-\mathcal{F}(w) = F_{\mathrm{SRM}}(w) + \lambda \lVert w \rVert_1.
+\\mathcal{F}(w) = F_{\\mathrm{SRM}}(w) + \\lambda \\lVert w \\rVert_1,
+\\qquad \\lambda > 0.
 $$
 
-In the experiments,
+In the experiments (Section 6),
 
 $$
-\lambda_{\mathrm{scale}} = \frac{a_\ell \lVert X^{\mathsf T}y \rVert_\infty}{n},
-\qquad \lambda = c_\ell\lambda_{\mathrm{scale}},
+\\lambda_{\\mathrm{scale}} = \\frac{a_\\ell \\lVert X^{\\mathsf T}y \\rVert_\\infty}{n},
+\\qquad \\lambda = c_\\ell \\lambda_{\\mathrm{scale}},
 $$
 
-where $a_\ell=1/2$ for binary cross-entropy (logistic) and $a_\ell=1$ for hinge and smoothed hinge; $c_\ell=0.03$ for binary cross-entropy and smoothed hinge, and $c_\ell=0.10$ for hinge.
+where $a_\\ell=1/2$ for binary cross-entropy and $a_\\ell=1$ for hinge and smoothed hinge; $c_\\ell=0.03$ for binary cross-entropy and smoothed hinge, and $c_\\ell=0.10$ for hinge.
 
-In the code implementation, the spectral risk term is multiplied by the sample size $n$:
+The code scales the entire objective by $n$, including the regularization term:
 
 $$
-\mathcal{F}_{\mathrm{code}}(w) = nF_{\mathrm{SRM}}(w) + \lambda \lVert w \rVert_1.
+\\mathcal{F}_{\\mathrm{code}}(w) = n F_{\\mathrm{SRM}}(w) + n\\lambda \\lVert w \\rVert_1 = n\\mathcal{F}(w).
 $$
 
 ## Environment
