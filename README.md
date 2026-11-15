@@ -8,7 +8,19 @@ The implementation is based on PyTorch and supports synthetic and real-data expe
 
 ## Objective Scaling
 
-In the implementation, the empirical risk term is scaled by the sample size `n`: the normalized risk weights are multiplied by `n`. Thus the implemented objective is equivalent to multiplying the normalized objective by `n` when its L1 regularization coefficient is written as `lambda/n`.
+The code uses the following objective:
+
+```
+F_code(w) = n * R_avg(w) + lambda * ||w||_1
+```
+
+Here, `R_avg(w)` is the sample-averaged empirical risk. The risk term is
+multiplied by the sample size `n`; the L1 term is not. Equivalently, after
+dividing the whole objective by `n`, the same minimizer is obtained from
+
+```
+R_avg(w) + (lambda / n) * ||w||_1
+```
 
 ## Environment
 
