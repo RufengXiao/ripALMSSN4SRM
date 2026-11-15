@@ -8,30 +8,29 @@ The implementation is based on PyTorch and supports synthetic and real-data expe
 
 ## Objective Scaling
 
-Let (L_{[1]}(w) le cdots le L_{[n]}(w)) denote the ordered individual
-losses, and let (sigma_i) be spectral weights satisfying
-(sum_{i=1}^n sigma_i=1). The spectral risk measure in the paper is
+Let `L_[i](w)` be the i-th smallest individual loss and let `sigma_i`
+be spectral weights with `sum_i sigma_i = 1`. The spectral risk measure in
+the paper is
 
 ```
 F_SRM(w) = sum_{i=1}^n sigma_i * L_[i](w)
 ```
 
-In the code, the spectral weights are scaled as (n sigma_i). Therefore, the
-implemented objective is
+In the code, the spectral weights are scaled to `n * sigma_i`. Therefore,
+the implemented objective is
 
 ```
 F_code(w) = n * F_SRM(w) + lambda * ||w||_1
 ```
 
-Equivalently, after dividing the whole objective by (n), the same minimizer
-is obtained from
+Equivalently, dividing the whole objective by `n` gives the same minimizer:
 
 ```
 F_SRM(w) + (lambda / n) * ||w||_1
 ```
 
-This is a scaling of the spectral risk objective, not a replacement by an
-ordinary sample-averaged empirical risk.
+This is a scaling of the spectral risk objective, not an ordinary
+sample-averaged empirical risk.
 
 ## Environment
 
