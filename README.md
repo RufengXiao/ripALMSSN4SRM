@@ -24,7 +24,7 @@ $$
 
 where $a_\\ell=1/2$ for binary cross-entropy and $a_\\ell=1$ for hinge and smoothed hinge; $c_\\ell=0.03$ for binary cross-entropy and smoothed hinge, and $c_\\ell=0.10$ for hinge.
 
-The code scales the entire objective by $n$, including the regularization term:
+The code uses the scaled regularization coefficient $\lambda_{\mathrm{code}}=n\lambda$ and therefore scales the entire objective by $n$:
 
 $$
 \\mathcal{F}_{\\mathrm{code}}(w) = n F_{\\mathrm{SRM}}(w) + n\\lambda \\lVert w \\rVert_1 = n\\mathcal{F}(w).
