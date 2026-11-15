@@ -14,7 +14,7 @@ $$
 \mathcal{F}(w) = \sum_{i=1}^{n} \sigma_i L_{[i]}(w) + \lambda \lVert w \rVert_1.
 $$
 
-In the code implementation, the spectral risk term is multiplied by the sample size \(n\):
+In the code implementation, the spectral risk term is multiplied by the sample size $n$:
 
 $$
 \mathcal{F}_{\mathrm{code}}(w) = n\sum_{i=1}^{n} \sigma_i L_{[i]}(w) + \lambda \lVert w \rVert_1.
