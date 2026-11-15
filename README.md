@@ -6,6 +6,10 @@ This repository contains the code and experiments for:
 
 The implementation is based on PyTorch and supports synthetic and real-data experiments.
 
+## Objective Scaling
+
+In the implementation, the empirical risk term is scaled by the sample size `n`: the normalized risk weights are multiplied by `n`. Thus the implemented objective is equivalent to multiplying the normalized objective by `n` when its L1 regularization coefficient is written as `lambda/n`.
+
 ## Environment
 
 The code was tested with Python 3.8 and the following packages:
