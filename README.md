@@ -15,15 +15,6 @@ $$
 \\qquad \\lambda > 0.
 $$
 
-In the experiments (Section 6),
-
-$$
-\\lambda_{\\mathrm{scale}} = \\frac{a_\\ell \\lVert X^{\\mathsf T}y \\rVert_\\infty}{n},
-\\qquad \\lambda = c_\\ell \\lambda_{\\mathrm{scale}},
-$$
-
-where $a_\\ell=1/2$ for binary cross-entropy and $a_\\ell=1$ for hinge and smoothed hinge; $c_\\ell=0.03$ for binary cross-entropy and smoothed hinge, and $c_\\ell=0.10$ for hinge.
-
 The code uses the scaled regularization coefficient $\lambda_{\mathrm{code}}=n\lambda$ and therefore scales the entire objective by $n$:
 
 $$
