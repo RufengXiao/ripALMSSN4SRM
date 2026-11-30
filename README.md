@@ -1,92 +1,57 @@
-# ripALMSSN
+# Formal experiments for the 12/01 manuscript
 
-This repository contains the code and experiments for:
+This package is the frozen starting point for the formal rerun. It is copied
+from the frozen formal source and contains no archived numerical
+results or manuscript tables. All three experiment entry points live under
+`code/`:
 
-> A Semismooth Newton Augmented Lagrangian Method for Sparse Spectral Risk Optimization
+```text
+Test1_SynData.py       nine-scale synthetic ALM/ADMM grid (810 fits)
+Test2_RealData.py      Dexter/LiverC/BreastC ALM/ADMM grid (162 fits)
+Test3_AS_Warm.py       AS/Cold/Warm solution paths
+```
 
-The implementation is based on PyTorch and supports synthetic and real-data experiments.
+The single numerical protocol is in `code/experiment_protocol.py`. The
+reporting contract and code-to-text audit are in
+`PLOT_DATA_CONTRACT.md` and `code/PROTOCOL_AUDIT.md`.
 
-## Objective Scaling
+Run all commands from this package's `code` directory with Python 3.8. The
+real input files are supplied separately as described by `code/data/README.txt`.
+Every formal run must use a new output directory.
 
-The paper's objective is
+The complete sequence is available as `code/run_formal_experiments.sh`. It
+runs the real ALM/ADMM comparison, real AS paths, the synthetic ALM/ADMM grid,
+then synthetic AS paths, validating each stage before continuing. Synthetic AS
+generates its own training data; a completed Test1 output may be supplied for
+an optional alignment audit. Set the real-data root to a directory containing
+the files listed in `code/data/README.txt`.
 
-$$
-\\mathcal{F}(w) = F_{\\mathrm{SRM}}(w) + \\lambda \\lVert w \\rVert_1,
-\\qquad \\lambda > 0.
-$$
-
-The code uses the scaled regularization coefficient $\lambda_{\mathrm{code}}=n\lambda$ and therefore scales the entire objective by $n$:
-
-$$
-\\mathcal{F}_{\\mathrm{code}}(w) = n F_{\\mathrm{SRM}}(w) + n\\lambda \\lVert w \\rVert_1 = n\\mathcal{F}(w).
-$$
-
-## Environment
-
-The code was tested with Python 3.8 and the following packages:
-
-| Package | Version |
-| --- | --- |
-| PyTorch | 1.13.1 |
-| NumPy | 1.24.2 |
-| SciPy | 1.10.1 |
-| scikit-learn | 1.2.2 |
-| pandas | 2.0.0 |
-| threadpoolctl | 3.1.0 |
-
-Install the dependencies with:
+Before generating any report, validate the complete output:
 
 ```bash
-python3.8 -m pip install -r requirements.txt
+cd /home/Code/response_code/formal_experiments_20261201/code
+python3 -m reporting.validate_outputs --kind synthetic --input results/synthetic
+python3 -m reporting.validate_outputs --kind real --input results/real
+python3 -m reporting.validate_outputs --kind as-synthetic --input results/as_synthetic
+python3 -m reporting.validate_outputs --kind as-real --input results/as_real
 ```
 
-The included `.so` files are platform and ABI specific. Rebuild them from the sources in `src/util/` and `backend/` when necessary.
-
-## Run Experiments
-
-The three public entrypoints are:
-
-- `Test1_SynData.py`: synthetic-data ALM/ADMM experiments
-- `Test2_RealData.py`: real-data ALM/ADMM experiments
-- `Test3_AS_Warm.py`: AS/Cold/Warm solution paths
-
-Synthetic experiments:
+The report commands are:
 
 ```bash
-python3.8 -B -u Test1_SynData.py --out results/synthetic --threads 8
-python3.8 -B -u Test3_AS_Warm.py --out results/as_synthetic \
-  --suite synthetic --synthetic-reference results/synthetic --threads 8
+python3 -m reporting.summarize_synthetic \
+  --input results/synthetic \
+  --summary reports/synthetic_figure_data.csv \
+  --figure reports/time_by_loss_panel.pdf
+
+python3 -m reporting.generate_real_table \
+  --input results/real --output reports/real_data_comparison.tex
+
+python3 -m reporting.generate_as_table \
+  --synthetic-input results/as_synthetic --real-input results/as_real \
+  --summary reports/as_table_data.csv --output reports/as_comparison.tex
 ```
 
-Real-data experiments:
-
-```bash
-python3.8 -B -u Test2_RealData.py --out results/real \
-  --data-root /path/to/data --threads 8
-python3.8 -B -u Test3_AS_Warm.py --out results/as_real \
-  --suite real --real-reference results/real --threads 8
-```
-
-Real-data files are not included. See [data/README.txt](data/README.txt) for the required files and dimensions.
-
-Run the release tests with:
-
-```bash
-python3.8 -m unittest discover -s tests -v
-```
-
-## Citation
-
-If you use this code in your research, please cite:
-
-```bibtex
-@misc{xiao2026semismoothnewtonaugmentedlagrangian,
-  title        = {A Semismooth Newton Augmented Lagrangian Method for Sparse Spectral Risk Optimization},
-  author       = {Rufeng Xiao and Rujun Jiang and Xudong Li and Defeng Sun},
-  year         = {2026},
-  eprint       = {2607.05991},
-  archivePrefix = {arXiv},
-  primaryClass = {math.OC},
-  url          = {https://arxiv.org/abs/2607.05991}
-}
-```
+The validators intentionally reject preliminary seed subsets, old objective
+scales, incomplete paths, missing paired metrics, and path files without
+per-point SSN work counters.
